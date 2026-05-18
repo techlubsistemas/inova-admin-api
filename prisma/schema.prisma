@@ -1,0 +1,275 @@
+// Inova API — schema do banco
+// Cada campo traduzível usa Json no formato { pt: string, en: string | null }
+// para permitir i18n PT/EN sem migrations futuras.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+
+model AdminUser {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("admin")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ============================================================
+// CONTEÚDO DE SEÇÕES FIXAS (Hero, Footer, Authority, etc.)
+// ============================================================
+// Cada "key" guarda um JSON com a estrutura específica daquela seção,
+// com campos { pt, en } onde for traduzível.
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+// ============================================================
+// SEO POR PÁGINA
+// ============================================================
+
+model PageMetadata {
+  route       String   @id
+  title       Json
+  description Json
+  ogImageUrl  String?
+  updatedAt   DateTime @updatedAt
+}
+
+// ============================================================
+// COLEÇÕES
+// ============================================================
+
+model Case {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  clienteAnonimo  Json
+  setorSlug       String
+  equipamentoSlug String
+  problemaSlug    String
+  ano             String
+  duracao         Json
+  resumo          Json
+  heroImageUrl    String?
+  heroImageAlt    Json?
+  desafio         Json
+  diagnostico     Json
+  solucao         Json
+  kpis            Json
+  depoimento      Json?
+  tagsExtras      Json?
+  seoTitle        Json?
+  seoDescription  Json?
+  ogImageUrl      String?
+  published       Boolean  @default(true)
+  displayOrder    Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([setorSlug])
+  @@index([equipamentoSlug])
+  @@index([problemaSlug])
+  @@index([published, displayOrder])
+}
+
+model Article {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  title           Json
+  excerpt         Json
+  categoriaSlug   String
+  tags            Json
+  autorNome       String
+  autorCargo      Json
+  publicadoEm     DateTime
+  tempoLeituraMin Int
+  heroImageUrl    String?
+  heroImageAlt    Json?
+  destaque        Boolean  @default(false)
+  content         Json
+  ctaContextual   Json?
+  seoTitle        Json?
+  seoDescription  Json?
+  ogImageUrl      String?
+  published       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([categoriaSlug])
+  @@index([destaque, publicadoEm])
+  @@index([published, publicadoEm])
+}
+
+model GlossaryTerm {
+  id                 String   @id @default(uuid())
+  slug               String   @unique
+  termo              Json
+  sigla              String?
+  categoriaSlug      String
+  definicaoCurta     Json
+  definicaoLonga     Json
+  termosRelacionados Json?
+  published          Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([categoriaSlug])
+}
+
+model Sector {
+  id                  String   @id @default(uuid())
+  slug                String   @unique
+  nome                Json
+  tagline             Json
+  descricao           Json
+  heroImageUrl        String?
+  equipamentosTipicos Json
+  problemasComuns     Json
+  regulamentacao      Json
+  faqs                Json?
+  seoTitle            Json?
+  seoDescription      Json?
+  ogImageUrl          String?
+  published           Boolean  @default(true)
+  displayOrder        Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+// ============================================================
+// MATERIAIS (PDFs para download)
+// ============================================================
+
+model Material {
+  id            String             @id @default(uuid())
+  slug          String             @unique
+  title         Json
+  description   Json
+  fileUrl       String
+  fileSizeBytes Int
+  thumbnailUrl  String?
+  categoria     String
+  requiresEmail Boolean            @default(false)
+  downloadCount Int                @default(0)
+  published     Boolean            @default(true)
+  displayOrder  Int                @default(0)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  downloads     MaterialDownload[]
+}
+
+model MaterialDownload {
+  id         String   @id @default(uuid())
+  materialId String
+  email      String
+  nome       String
+  empresa    String?
+  createdAt  DateTime @default(now())
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@index([materialId])
+}
+
+// ============================================================
+// CALCULADORA
+// ============================================================
+
+model CalculatorConfig {
+  id                       String   @id @default("default")
+  multipliers              Json
+  defaults                 Json
+  genericDefaults          Json
+  contaminationMultipliers Json
+  copy                     Json
+  updatedAt                DateTime @updatedAt
+}
+
+model CalculatorLead {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  nome        String
+  email       String
+  telefone    String
+  empresa     String?
+  cargo       String?
+  inputs      Json
+  outputs     Json
+  locale      String   @default("pt")
+  referrer    String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  userAgent   String?
+  ipHash      String?
+  pais        String?
+  cidade      String?
+  status      String   @default("novo")
+  notasAdmin  String?
+  consentLgpd Boolean  @default(false)
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+// ============================================================
+// ANALYTICS
+// ============================================================
+
+model PageView {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  sessionId   String
+  path        String
+  referrer    String?
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  userAgent   String?
+  deviceType  String?
+  pais        String?
+  cidade      String?
+  locale      String?
+
+  @@index([createdAt])
+  @@index([sessionId])
+  @@index([path])
+}
+
+model TrackEvent {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  sessionId  String
+  eventName  String
+  elementId  String?
+  path       String
+  properties Json?
+
+  @@index([createdAt])
+  @@index([eventName])
+  @@index([elementId])
+}
+
+model ConsentLog {
+  id               String   @id @default(uuid())
+  createdAt        DateTime @default(now())
+  sessionId        String
+  consentAnalytics Boolean
+  consentMarketing Boolean
+  ipHash           String?
+  userAgent        String?
+}
